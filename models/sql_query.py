@@ -1,29 +1,36 @@
-import jinja2.ext
-import jinja2.utils
-from markupsafe import Markup
+from psycopg2 import sql
+from models.templates.templates import queries
 
-# jinjasql (unmaintained, latest 0.1.8) relies on jinja2.utils.Markup and the
-# jinja2.ext.autoescape extension, both removed in Jinja2 3.1 (autoescape is
-# built in since 2.10). Restore them so we can run on patched Jinja2 versions.
-if not hasattr(jinja2.utils, "Markup"):
-    jinja2.utils.Markup = Markup
+# Column identifiers can't be bind parameters, so they come only from this
+# server-side allow-list and are quoted with sql.Identifier.
+ALLOWED_OBJECT_IDS = {"dag_id", "task_id"}
 
-if not hasattr(jinja2.ext, "autoescape"):
 
-    class _AutoEscapeExtension(jinja2.ext.Extension):
-        pass
+class InvalidQueryParameter(ValueError):
+    pass
 
-    jinja2.ext.autoescape = _AutoEscapeExtension
-
-from jinjasql import JinjaSql  # noqa: E402
-from models.templates.templates import queries  # noqa: E402
 
 def build_query(**params):
+    """Build a query and its bind parameters.
 
-    params = {
-        "object_id": params.get("object_id"),
+    Returns a (psycopg2.sql.Composed, dict) tuple to be passed to
+    cursor.execute(query, bind_params). User-supplied values are never
+    formatted into the SQL text; psycopg2 binds them at execution time.
+    """
+    query_select = params.get("query_select")
+    query_template = queries.get(query_select)
+    if query_template is None:
+        raise InvalidQueryParameter(f"Unknown query: {query_select!r}")
+
+    object_id = params.get("object_id")
+    identifiers = {}
+    if object_id is not None:
+        if object_id not in ALLOWED_OBJECT_IDS:
+            raise InvalidQueryParameter(f"Invalid object_id: {object_id!r}")
+        identifiers["object_id"] = sql.Identifier(object_id)
+
+    bind_params = {
         "object_name": params.get("object_name"),
-        "query_select": params.get("query_select"),
         "outlier_min": params.get("outlier_min"),
         "outlier_max": params.get("outlier_max"),
         "limit": params.get("limit"),
@@ -32,9 +39,4 @@ def build_query(**params):
         "dag_id": params.get("dag_id"),
     }
 
-    query_template = queries.get(params.get("query_select"))
-
-    j = JinjaSql(param_style="pyformat")
-    query, bind_params = j.prepare_query(query_template, params)
-
-    return query % bind_params
+    return query_template.format(**identifiers), bind_params

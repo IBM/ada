@@ -85,7 +85,7 @@ def test_retrieve_data_from_scheduling_success(mocker, mock_df):
     mocker.patch.object(pd, "DataFrame", return_value=mock_df)
     with application.app.test_request_context():
         mock_df = application.retrieve_data_from_scheduling(
-            object_id="object_id", object_name="object_name"
+            object_id="dag_id", object_name="object_name"
         )
 
 
@@ -94,7 +94,7 @@ def test_retrieve_data_from_scheduling_database_error(mocker):
     with pytest.raises(pg.DatabaseError):
         with application.app.test_request_context():
             application.retrieve_data_from_scheduling(
-                object_id="object_id", object_name="object_name"
+                object_id="dag_id", object_name="object_name"
             )
 
 

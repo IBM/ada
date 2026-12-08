@@ -85,7 +85,7 @@ def retrieve_data_from_scheduling(
         "dag_id": dag_id
     }
 
-    query = build_query(**params)
+    query, bind_params = build_query(**params)
 
     try:
         conn = pg.connect(
@@ -96,7 +96,7 @@ def retrieve_data_from_scheduling(
             port=os.getenv("API_PORT"),
         )
         cursor = conn.cursor()
-        cursor.execute(query)
+        cursor.execute(query, bind_params)
         results = cursor.fetchall()
 
         labels = []
