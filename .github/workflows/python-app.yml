@@ -15,7 +15,9 @@ permissions:
 jobs:
   build:
 
-    runs-on: ubuntu-latest
+    # ubuntu-latest now points to 26.04, which has no Python 3.9 build in
+    # actions/python-versions. Pin to 24.04 while the app targets 3.9.
+    runs-on: ubuntu-24.04
 
     steps:
     - uses: actions/checkout@v3
